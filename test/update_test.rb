@@ -41,58 +41,6 @@ class UpdateTest < Minitest::Test
     assert_nil requests[1]["Authorization"]
   end
 
-  FIXTURE = YAML.safe_load(
-    ROOT.join("test/fixtures/orc-release.yml").read,
-    permitted_classes: [],
-    aliases: false
-  ).freeze
-
-  def test_orc_formula_matches_release_archive_contract
-    package = package_named("orc")
-    version = FIXTURE.fetch("version")
-    assets = fixture_assets
-    checksum = "a" * 64
-    checksums = FIXTURE.fetch("archives").to_h do |archive|
-      sidecar_url = assets.fetch("#{archive.fetch("name")}.sha256").fetch("browser_download_url")
-      [sidecar_url, "#{checksum}  #{archive.fetch("name")}\n"]
-    end
-    release = {
-      "tag_name" => "v#{version}",
-      "assets" => assets.values,
-      "draft" => false,
-      "prerelease" => false
-    }
-
-    expected_archives = FIXTURE.fetch("archives").map { |archive| archive.fetch("name") }
-    actual_archives = targets_for(package).values.flat_map(&:values).map do |target|
-      archive_name(package, version, target)
-    end
-    assert_equal expected_archives.sort, actual_archives.sort
-
-    formula = render_formula(
-      FakeGitHub.new(checksums),
-      package,
-      release,
-      ROOT.join("templates/formula.rb.erb").read
-    )
-
-    expected_archives.each do |archive|
-      assert_includes formula, "https://github.com/roshbhatia/orc/releases/download/v#{version}/#{archive}"
-    end
-    assert_match(/homepage .*\n  url .*darwin_arm64.*\n  sha256 .*\n  license/, formula)
-    assert_match(/on_macos do\n    depends_on arch: :arm64\n\n    on_arm do/, formula)
-    refute_includes formula, "orc_#{version}_darwin_amd64.tar.gz"
-    assert_includes formula, %(archive_root = Dir["orc_#{version}_*_*"])
-    assert_includes formula, ".find { |path| File.directory?(path) } || buildpath"
-    assert_includes formula, %(libexec.install "\#{archive_root}/bin/orc")
-
-    FIXTURE.fetch("archives").each do |archive|
-      assert_match(/\Aorc_#{Regexp.escape(version)}_(darwin|linux)_(arm64|amd64)\/bin\/orc\z/,
-                   archive.fetch("binary"))
-      assert_equal "#{archive.fetch("root")}/bin/orc", archive.fetch("binary")
-    end
-  end
-
   def test_provider_index_installs_shared_manifests
     core = package_named("traces")
     entry = {
@@ -118,7 +66,7 @@ class UpdateTest < Minitest::Test
   end
 
   def test_core_wrapper_preserves_xdg_defaults
-    package = package_named("orc")
+    package = package_named("traces")
     assert package.fetch("xdg_data")
     template = ROOT.join("templates/formula.rb.erb").read
     assert_includes template, 'XDG_DATA_DIRS="#{HOMEBREW_PREFIX}/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"'
@@ -126,22 +74,23 @@ class UpdateTest < Minitest::Test
 
   def test_provider_runtime_installation_and_bundle_syntax
     core = package_named("traces")
-    version = FIXTURE.fetch("version")
-    assets = fixture_assets
-    checksums = FIXTURE.fetch("archives").map { |archive| "#{'a' * 64}  #{archive.fetch('name')}\n" }.join
-    release = { "tag_name" => "v#{version}", "assets" => assets.values + [{ "name" => "checksums.txt", "browser_download_url" => "checksums" }] }
-    package = core.merge("archive" => "orc_%{version}_%{os}_%{arch}.tar.gz", "dependencies" => ["node", "git"], "npm_runtime" => "extras/calldiff/runtime")
+    version = "1.0.0"
+    archives = targets_for(core).values.flat_map(&:values).map { |target| archive_name(core, version, target) }
+    assets = [*archives, "checksums.txt"].map { |name| {"name" => name, "browser_download_url" => name} }
+    checksums = archives.map { |name| "#{'a' * 64}  #{name}\n" }.join
+    release = {"tag_name" => "v#{version}", "assets" => assets}
+    package = core.merge("dependencies" => ["node", "git"], "npm_runtime" => "extras/calldiff/runtime")
     template = ROOT.join("templates/formula.rb.erb").read
-    formula = render_formula(FakeGitHub.new("checksums" => checksums), package, release, template)
+    formula = render_formula(FakeGitHub.new("checksums.txt" => checksums), package, release, template)
     assert_includes formula, 'depends_on "node"'
     assert_includes formula, 'system "npm", "ci", "--prefix", libexec/"runtime", "--legacy-peer-deps"'
     assert_includes formula, 'runtime/node_modules/.bin:$PATH'
     RubyVM::InstructionSequence.compile(formula)
-    bundle = render_formula(FakeGitHub.new("checksums" => checksums), package.merge("bundle" => ["traces", "traces-provider-git"]), release, template)
+    bundle = render_formula(FakeGitHub.new("checksums.txt" => checksums), package.merge("bundle" => ["traces", "traces-provider-git"]), release, template)
     assert_includes bundle, 'depends_on "roshbhatia/tap/traces-provider-git"'
     refute_includes bundle, 'bin.install'
     RubyVM::InstructionSequence.compile(bundle)
-    crush = render_formula(FakeGitHub.new("checksums" => checksums),
+    crush = render_formula(FakeGitHub.new("checksums.txt" => checksums),
                            package.merge("dependencies" => ["crush"]), release, template)
     assert_includes crush, 'depends_on "charmbracelet/tap/crush"'
     refute_includes crush, 'depends_on "crush"'
@@ -150,7 +99,7 @@ class UpdateTest < Minitest::Test
       "python_resources" => [{"name" => "wheel", "url" => "https://example.com/wheel.tar.gz", "sha256" => "a" * 64}],
       "python_wheels" => ["psutil"]
     )
-    python_formula = render_formula(FakeGitHub.new("checksums" => checksums), python_package, release, template)
+    python_formula = render_formula(FakeGitHub.new("checksums.txt" => checksums), python_package, release, template)
     assert_includes python_formula, 'depends_on "uv"'
     assert_includes python_formula, '"wheel", "pack", wheel_source'
     assert_includes python_formula, '--offline --no-managed-python --no-python-downloads --no-project'
@@ -199,14 +148,4 @@ class UpdateTest < Minitest::Test
     manifest.fetch("packages").find { |package| package.fetch("name") == name }
   end
 
-  def fixture_assets
-    version = FIXTURE.fetch("version")
-    FIXTURE.fetch("archives").flat_map do |archive|
-      name = archive.fetch("name")
-      [name, "#{name}.sha256"]
-    end.to_h do |name|
-      url = "https://github.com/roshbhatia/orc/releases/download/v#{version}/#{name}"
-      [name, { "name" => name, "browser_download_url" => url }]
-    end
-  end
 end

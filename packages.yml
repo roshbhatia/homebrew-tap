@@ -44,21 +44,6 @@ packages:
     checksum: checksums.txt
     completions: generated
 
-  - name: orc
-    provider_index: package-index.json
-    xdg_data: true
-    repository: roshbhatia/orc
-    description: Provider-neutral control plane for agent workflows
-    homepage: https://github.com/roshbhatia/orc
-    license: MIT
-    binary: orc
-    archive: orc_%{version}_%{os}_%{arch}.tar.gz
-    checksum: sidecar
-    archive_root: orc_%{version}_*_*
-    targets:
-      macos: [arm]
-      linux: [arm, intel]
-
   - name: specutil
     repository: roshbhatia/specutil
     description: Project OpenSpec changes into review-ready outputs

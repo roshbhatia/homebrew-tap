@@ -131,14 +131,8 @@ class <%= package.fetch("class_name") %> < Formula
 <% if package.fetch("dependencies", []).include?("bash") -%>
       export PATH="#{formula_opt_bin("bash")}:$PATH"
 <% end -%>
-<% if package["script_environment"] -%>
-      export ORC_PROVIDER_SELF="#{bin}/<%= package.fetch("binary") %>"
-<% end -%>
 <% package.fetch("script_environment", {}).each do |key, value| -%>
       export <%= key %>="#{libexec}/<%= value %>"
-<% end -%>
-<% if package["python_resources"] -%>
-      export ORC_ZMX_TREE_HELPER="#{libexec}/process-tree"
 <% end -%>
 <% if package["npm_runtime"] -%>
       export PATH="#{libexec}/runtime/node_modules/.bin:$PATH"

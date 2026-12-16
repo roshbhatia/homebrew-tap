@@ -12,7 +12,7 @@ The first command installs the core. The second adds one provider; name more pac
 The `-all` bundle depends on the core and every package in that release's extras index.
 It installs no duplicate copies of the binaries.
 
-The same choices apply to Ask, Gate, Orc, Seshy, Tether, and Traces.
+The same choices apply to Ask, Gate, Seshy, Tether, and Traces.
 Agent-notes and Specutil have standalone formulae.
 The WezTerm zoxide adapter is `sysinit-wezterm-provider-zoxide`.
 
@@ -21,7 +21,7 @@ Core wrappers add that directory to `XDG_DATA_DIRS` and preserve the caller's ot
 Provider packages include declared runtime dependencies. Some agent CLIs and desktop applications need a separate installation and authentication.
 Each extra's README lists those requirements.
 
-Before installing `orc-provider-zmx` or `orc-all`, run `brew tap neurosnap/tap`.
+Before installing `sysinit-wezterm-provider-zmx`, run `brew tap neurosnap/tap`.
 Homebrew requires this explicit step to find the Zmx dependency.
 
 New provider formulae appear when the utility publishes a release with its package index and all platform archives.

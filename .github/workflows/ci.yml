@@ -33,12 +33,6 @@ jobs:
             name=$(basename "$formula" .rb)
             brew audit --strict "roshbhatia/tap/$name"
           done
-      - name: Install and test the process provider
-        run: |
-          brew tap neurosnap/tap
-          brew trust --formula neurosnap/tap/zmx
-          brew install --formula roshbhatia/tap/orc-provider-zmx
-          brew test roshbhatia/tap/orc-provider-zmx
       - name: Install and test native WezTerm providers
         run: |
           brew install --formula roshbhatia/tap/tether-provider-wezterm roshbhatia/tap/seshy-provider-wezterm
@@ -46,5 +40,7 @@ jobs:
           brew test roshbhatia/tap/seshy-provider-wezterm
       - name: Install and test the Zmx picker
         run: |
+          brew tap neurosnap/tap
+          brew trust --formula neurosnap/tap/zmx
           brew install --formula roshbhatia/tap/sysinit-wezterm-provider-zmx
           brew test roshbhatia/tap/sysinit-wezterm-provider-zmx
